@@ -1,2 +1,20 @@
-# electricity-price-advisor
-TypeScript application recommending low-cost electricity usage windows across Sweden using open 15-minute spot-price data.
+# Electricity Price Advisor
+TypeScript frontend and server-backed TypeScript web app for Sweden. The first milestone answers when to use electricity, using quarter-hour published day-ahead spot prices, rather than claiming to rank live supplier contracts.
+- Example: postcode 16455 in Kista maps to SE3; any zone SE1–SE4 may be selected manually. Automatic prefix mapping across Sweden uses Elsvar's CC0 table (https://elsvar.se/elomrade/ and https://elsvar.se/data/). Unresolved boundary codes require explicit manual zone selection; confirm the meter zone from the grid invoice. No full street address or postal-code existence validation.
+- Enter duration and appliance kWh; rank up to 3 non-overlapping cheapest continuous upcoming windows with uniform consumption; compare with the earliest remaining complete window and include spot-price VAT, not grid charges, energy tax, supplier fees, or demand charges.
+- API: GET /api/prices?zone=SE1|SE2|SE3|SE4 (source adapter with hourly in-process caching, timeouts, partial-day status). No personal address is sent upstream, no database, no stored user profiles.
+- Data source: https://www.elprisetjustnu.se/elpris-api. 15-minute slots since October 2025, no VAT in upstream; attribution included.
+- Monthly retail comparisons: https://elsvar.se/data/ (Ei-derived CC0 monthly data, not live postcode-specific eligibility); https://elpriskollen.se/ for official current offers; planned adapter separately, not silently conflated with spot price.
+
+## Development
+Node 24. Run `npm ci`, `npm run typecheck`, `npm test`, and `npm start` then open http://localhost:3000. No credentials or database are required. The same worker can be deployed on a compatible hosting provider. If the external price feed is unavailable, the UI reports that without inventing prices.
+
+## Architecture
+
+- `src/client.ts`: input validation, chart, and recommendation display.
+- `src/prices.ts`: postcode-zone mapping, input validation, and cost optimization.
+- `src/server.ts`: REST endpoint, source validation and bounded in-memory cache.
+- `scripts/dev.mjs`: local Node HTTP adapter.
+- `tests/`: automated verification.
+
+Worker entry: dist/server/index.js. Build strips types using Node 24, with separate TypeScript typechecking. No third-party runtime dependency.
