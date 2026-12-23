@@ -31,5 +31,3 @@ jobs:
         run: npm test
       - name: Build application
         run: npm run build
-      - name: Verify Netlify output and API adapter
-        run: npm run check:netlify

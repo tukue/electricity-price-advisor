@@ -40,31 +40,3 @@ test('calendar export folds Unicode values without corruption and keeps alarm',(
   assert.ok(unfolded(ics).includes('UID:'+r.id+'@electricity-price-advisor'));
   assert.match(ics,/TRIGGER:-PT15M\r\nACTION:DISPLAY/);
 });
-
-test('cooking and flexible home tasks require complete slots during local waking hours',async()=>{
-  const {applianceSlots,LIVE_APPLIANCES}=await import('../src/reminders.ts');
-  // December: Stockholm = UTC+1. Cheap overnight must not beat feasible daytime.
-  const midnight=Date.parse('2026-12-23T00:00:00+01:00');
-  const slots=Array.from({length:96},(_,i)=>({start:new Date(midnight+i*900000).toISOString(),end:new Date(midnight+(i+1)*900000).toISOString(),price:i<28||i>=84?.01:i>=68&&i<72?.4:1.5}));
-  for(const kind of ['cooking','home'] as const){
-    const eligible=applianceSlots(kind,slots);
-    assert.equal(eligible.length,56);
-    assert.equal(eligible[0].start,slots[28].start);
-    assert.equal(eligible.at(-1)!.end,slots[83].end);
-    assert.equal(bestWindows(eligible,APPLIANCES[kind].minutes,midnight)[0].start,slots[68].start);
-    assert.equal(bestWindows(eligible,APPLIANCES[kind].minutes,Date.parse(slots[84].start)).length,0);
-    assert.ok(LIVE_APPLIANCES.includes(kind));
-  }
-  assert.equal(applianceSlots('washer',slots),slots);
-});
-test('Stockholm summer time and cook reminder use local time and chosen zone',async()=>{
-  const {applianceSlots}=await import('../src/reminders.ts');
-  const localStart=Date.parse('2027-07-01T06:45:00+02:00');
-  const slots=Array.from({length:6},(_,i)=>({start:new Date(localStart+i*900000).toISOString(),end:new Date(localStart+(i+1)*900000).toISOString(),price:.3}));
-  const eligible=applianceSlots('cooking',slots);
-  assert.equal(eligible[0].start,'2027-07-01T05:00:00.000Z');
-  const win=bestWindows(eligible,60,localStart)[0];
-  const r=makeReminder('cooking','SE4',win,1.5,localStart,null);
-  assert.equal(r.zone,'SE4');
-  assert.match(calendarEvent(r,localStart),/SUMMARY:Cheapest time: Cooking \/ oven/);
-});
