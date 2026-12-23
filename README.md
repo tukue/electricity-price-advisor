@@ -8,7 +8,7 @@ TypeScript frontend and server-backed TypeScript web app for Sweden. The first m
 
 ## Home recommendations
 
-The live panel includes cooking/oven, other home appliances (e.g. ironing or vacuuming), washer, dishwasher, tumble dryer and EV charging. Cooking and attended flexible tasks look for complete windows from 07:00 to 21:00 Stockholm time, rather than suggesting overnight cooking. Actual appliance energy use varies; the editable planner includes a custom appliance. Save an in-app/device reminder or calendar event. The page refreshes every five minutes; device alerts require the page to remain open. No sign-in or stored address.
+The live panel leads with a general flexible household-use recommendation (a one-hour, 1 kWh example), alongside washer, dishwasher, tumble dryer and EV charging. Flexible attended tasks such as cooking, ironing or vacuuming look for complete windows from 07:00 to 21:00 Stockholm time. The editable planner keeps cooking as an optional preset and supports a custom appliance; adjust the duration and energy to match the actual task. Save an in-app/device reminder or calendar event. The page refreshes every five minutes; device alerts require the page to remain open. No sign-in or stored address.
 
 ## Deployment to Netlify
 

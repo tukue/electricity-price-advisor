@@ -42,7 +42,7 @@ test('calendar export folds Unicode values without corruption and keeps alarm',(
 });
 
 test('cooking and flexible home tasks require complete slots during local waking hours',async()=>{
-  const {applianceSlots,LIVE_APPLIANCES}=await import('../src/reminders.ts');
+  const {applianceSlots}=await import('../src/reminders.ts');
   // December: Stockholm = UTC+1. Cheap overnight must not beat feasible daytime.
   const midnight=Date.parse('2026-12-23T00:00:00+01:00');
   const slots=Array.from({length:96},(_,i)=>({start:new Date(midnight+i*900000).toISOString(),end:new Date(midnight+(i+1)*900000).toISOString(),price:i<28||i>=84?.01:i>=68&&i<72?.4:1.5}));
@@ -53,7 +53,7 @@ test('cooking and flexible home tasks require complete slots during local waking
     assert.equal(eligible.at(-1)!.end,slots[83].end);
     assert.equal(bestWindows(eligible,APPLIANCES[kind].minutes,midnight)[0].start,slots[68].start);
     assert.equal(bestWindows(eligible,APPLIANCES[kind].minutes,Date.parse(slots[84].start)).length,0);
-    assert.ok(LIVE_APPLIANCES.includes(kind));
+
   }
   assert.equal(applianceSlots('washer',slots),slots);
 });
@@ -67,4 +67,12 @@ test('Stockholm summer time and cook reminder use local time and chosen zone',as
   const r=makeReminder('cooking','SE4',win,1.5,localStart,null);
   assert.equal(r.zone,'SE4');
   assert.match(calendarEvent(r,localStart),/SUMMARY:Cheapest time: Cooking \/ oven/);
+});
+
+test('general household use is the first live recommendation; cooking remains optional',async()=>{
+  const {LIVE_APPLIANCES,applianceNote}=await import('../src/reminders.ts');
+  assert.deepEqual(LIVE_APPLIANCES,['home','washer','dishwasher','dryer','ev']);
+  assert.deepEqual(APPLIANCES.home,{label:'Flexible household use',minutes:60,kwh:1});
+  assert.ok(isAppliance('cooking'));
+  assert.match(applianceNote('home'),/cooking, ironing or vacuuming/);
 });
