@@ -6,11 +6,11 @@ export const APPLIANCES = {
   dryer:{label:'Tumble dryer',minutes:90,kwh:2.5},
   ev:{label:'EV charging',minutes:240,kwh:20},
   cooking:{label:'Cooking / oven',minutes:60,kwh:1.5},
-  home:{label:'Other home appliances',minutes:30,kwh:.5},
+  home:{label:'Flexible household use',minutes:60,kwh:1},
   custom:{label:'Custom appliance',minutes:120,kwh:2}
 } as const;
 export type Appliance = keyof typeof APPLIANCES;
-export const LIVE_APPLIANCES = ['cooking','home','washer','dishwasher','dryer','ev'] as const;
+export const LIVE_APPLIANCES = ['home','washer','dishwasher','dryer','ev'] as const;
 const clock = new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Stockholm',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 const localMinutes = (time:string) => {
   const parts=clock.formatToParts(new Date(time));
@@ -22,7 +22,7 @@ export function applianceSlots(kind:Appliance, slots:Slot[]):Slot[] {
 }
 export function applianceNote(kind:Appliance):string {
   if(kind==='cooking')return 'Compare 07:00–21:00; cook at a suitable mealtime and stay with the stove or oven.';
-  if(kind==='home')return 'Compare 07:00–21:00 for flexible tasks such as ironing or vacuuming. Adjust the estimate below.';
+  if(kind==='home')return 'Compare 07:00–21:00 for household tasks such as cooking, ironing or vacuuming. Adjust duration and energy to your needs.';
   return 'Check your appliance instructions; run only when safe.';
 }
 export const LEAD_MINUTES = 15;
