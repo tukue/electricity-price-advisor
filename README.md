@@ -6,6 +6,14 @@ TypeScript frontend and server-backed TypeScript web app for Sweden. The first m
 - Data source: https://www.elprisetjustnu.se/elpris-api. 15-minute slots since October 2025, no VAT in upstream; attribution included.
 - Monthly retail comparisons: https://elsvar.se/data/ (Ei-derived CC0 monthly data, not live postcode-specific eligibility); https://elpriskollen.se/ for official current offers; planned adapter separately, not silently conflated with spot price.
 
+## Home recommendations
+
+The live panel includes cooking/oven, other home appliances (e.g. ironing or vacuuming), washer, dishwasher, tumble dryer and EV charging. Cooking and attended flexible tasks look for complete windows from 07:00 to 21:00 Stockholm time, rather than suggesting overnight cooking. Actual appliance energy use varies; the editable planner includes a custom appliance. Save an in-app/device reminder or calendar event. The page refreshes every five minutes; device alerts require the page to remain open. No sign-in or stored address.
+
+## Deployment to Netlify
+
+Import this repository into Netlify once and select `main` as production branch. The root `netlify.toml` runs TypeScript checks, tests, build and an adapter smoke test before deployment. Netlify publishes only `dist/public` and serves `/api/prices` via the function in `netlify/functions`. Future pushes to main automatically run the same checks and deploy. Pull requests can have deploy previews. No account API token, database or environment secret is needed. The spot feed remains the same, and the worker/localhost route still works.
+
 ## Development
 Node 24. Run `npm ci`, `npm run typecheck`, `npm test`, and `npm start` then open http://localhost:3000. No credentials or database are required. The same worker can be deployed on a compatible hosting provider. If the external price feed is unavailable, the UI reports that without inventing prices.
 
