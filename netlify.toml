@@ -9,10 +9,12 @@
 [functions]
   node_bundler = "esbuild"
 
+# Keep Netlify default CDN caching and automatic deploy invalidation.
+# JS/CSS filenames are not content-hashed, so browsers must revalidate them.
+# API responses define their own no-store header in the function.
 [[headers]]
   for = "/*"
   [headers.values]
     Content-Security-Policy = "default-src 'self'; connect-src 'self' https://www.elprisetjustnu.se; style-src 'self'; script-src 'self'; base-uri 'none'; frame-ancestors 'none'"
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "no-referrer"
-    Cache-Control = "no-cache"
