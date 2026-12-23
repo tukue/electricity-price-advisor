@@ -1,6 +1,6 @@
 import {isZone, swedishDate, dayAfter, decodeSlots} from './prices.js';
 import type {Zone, Slot} from './prices.js';
-import {HTML, CSS, CLIENT, LOGIC} from './assets.js';
+import {HTML, CSS, CLIENT, LOGIC, REMINDERS, NOTIFY_WORKER} from './assets.js';
 
 const cache=new Map<string,{data:Slot[],at:number}>();
 let inflight=new Map<string,Promise<Slot[]>>();
@@ -24,6 +24,6 @@ export default {async fetch(req:Request):Promise<Response>{
     const days=results.map((r,i)=>({date:[today,tomorrow][i],status:r.status==='fulfilled'?'available':'unavailable',slots:r.status==='fulfilled'?r.value:[]}));
     return json({zone,days,retrievedAt:new Date().toISOString(),source:'Elpriset just nu'},days.every(d=>!d.slots.length)?503:200);
   }
-  const assets:Record<string,[string,string]>={'/':[HTML,'text/html; charset=utf-8'],'/style.css':[CSS,'text/css; charset=utf-8'],'/client.js':[CLIENT,'text/javascript; charset=utf-8'],'/prices.js':[LOGIC,'text/javascript; charset=utf-8']};
+  const assets:Record<string,[string,string]>={'/':[HTML,'text/html; charset=utf-8'],'/style.css':[CSS,'text/css; charset=utf-8'],'/client.js':[CLIENT,'text/javascript; charset=utf-8'],'/prices.js':[LOGIC,'text/javascript; charset=utf-8'],'/reminders.js':[REMINDERS,'text/javascript; charset=utf-8'],'/notify-worker.js':[NOTIFY_WORKER,'text/javascript; charset=utf-8']};
   const item=assets[url.pathname];return item?new Response(item[0],{headers:{'Content-Type':item[1],'X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; connect-src 'self' https://www.elprisetjustnu.se; style-src 'self'; script-src 'self'; base-uri 'none'; frame-ancestors 'none'"}}):new Response('Not found',{status:404});
 }};
