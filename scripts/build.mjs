@@ -1,6 +1,8 @@
-import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {readFileSync,writeFileSync,mkdirSync,rmSync} from 'node:fs';
 import {stripTypeScriptTypes} from 'node:module';
 mkdirSync('dist/server',{recursive:true});
+// Netlify can restore generated files from a previous deploy. Never publish stale artifacts.
+rmSync('dist/public',{recursive:true,force:true});
 mkdirSync('dist/public',{recursive:true});
 const src=n=>readFileSync('src/'+n,'utf8');
 const js=n=>stripTypeScriptTypes(src(n),{mode:'transform'}).replace(/(['"]\.\/[^'"]+)\.ts(['"])/g,'$1.js$2');

@@ -29,7 +29,10 @@ jobs:
         run: npm run typecheck
       - name: Run unit tests
         run: npm test
-      - name: Build application
-        run: npm run build
+      - name: Build application (including stale deploy artifact regression)
+        run: |
+          mkdir -p dist/public
+          printf '# stale generated deployment metadata\n' > dist/public/netlify.toml
+          npm run build
       - name: Verify Netlify output and API adapter
         run: npm run check:netlify
