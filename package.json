@@ -10,7 +10,8 @@
     "build": "node scripts/build.mjs",
     "test": "node --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "start": "npm run build && node scripts/dev.mjs"
+    "start": "npm run build && node scripts/dev.mjs",
+    "check:netlify": "node scripts/check-netlify.mjs"
   },
   "devDependencies": {
     "typescript": "7.1.2"

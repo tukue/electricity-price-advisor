@@ -1,13 +1,30 @@
 import {isZone} from './prices.ts';
-import type {Zone, Window} from './prices.ts';
+import type {Zone, Window, Slot} from './prices.ts';
 export const APPLIANCES = {
   washer: {label:'Washing machine',minutes:90,kwh:1},
   dishwasher:{label:'Dishwasher',minutes:120,kwh:1.2},
   dryer:{label:'Tumble dryer',minutes:90,kwh:2.5},
   ev:{label:'EV charging',minutes:240,kwh:20},
+  cooking:{label:'Cooking / oven',minutes:60,kwh:1.5},
+  home:{label:'Other home appliances',minutes:30,kwh:.5},
   custom:{label:'Custom appliance',minutes:120,kwh:2}
 } as const;
 export type Appliance = keyof typeof APPLIANCES;
+export const LIVE_APPLIANCES = ['cooking','home','washer','dishwasher','dryer','ev'] as const;
+const clock = new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Stockholm',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+const localMinutes = (time:string) => {
+  const parts=clock.formatToParts(new Date(time));
+  return Number(parts.find(p=>p.type==='hour')!.value)*60+Number(parts.find(p=>p.type==='minute')!.value);
+};
+// Keep attended tasks within normal waking hours; other appliances retain all published slots.
+export function applianceSlots(kind:Appliance, slots:Slot[]):Slot[] {
+  return kind==='cooking'||kind==='home'?slots.filter(s=>localMinutes(s.start)>=7*60&&localMinutes(s.end)>localMinutes(s.start)&&localMinutes(s.end)<=21*60):slots;
+}
+export function applianceNote(kind:Appliance):string {
+  if(kind==='cooking')return 'Compare 07:00–21:00; cook at a suitable mealtime and stay with the stove or oven.';
+  if(kind==='home')return 'Compare 07:00–21:00 for flexible tasks such as ironing or vacuuming. Adjust the estimate below.';
+  return 'Check your appliance instructions; run only when safe.';
+}
 export const LEAD_MINUTES = 15;
 export type Reminder = {id:string; appliance:Appliance; zone:Zone; start:string; end:string; price:number; cost:number; saving:number|null; notified:boolean};
 export function isAppliance(v:unknown):v is Appliance {return typeof v==='string'&&Object.hasOwn(APPLIANCES,v);}
