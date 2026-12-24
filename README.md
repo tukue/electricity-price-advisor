@@ -19,6 +19,8 @@ Node 24. Run `npm ci`, `npm run typecheck`, `npm test`, and `npm start` then ope
 
 ## Architecture
 
+See the [product design and architecture guide](DESIGN.md) for the open-data sources, postcode-to-zone approximation, cost model, recommendation and reminder flow, deployment, privacy safeguards, limitations, and roadmap.
+
 - `src/client.ts`: input validation, chart, and recommendation display.
 - `src/prices.ts`: postcode-zone mapping, input validation, and cost optimization.
 - `src/server.ts`: REST endpoint, source validation and bounded in-memory cache.
