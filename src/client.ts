@@ -1,10 +1,10 @@
-import {bestWindows, nextWindow, normalizePostcode, zoneForPostcode, decodeSlots, swedishDate, dayAfter,isZone} from './prices.js';
+import {bestWindows, nextWindow, normalizePostcode, zoneForPostcode, isZone,stockholmTime as time} from './prices.js';
 import type {Slot,Zone,Window} from './prices.js';
+import {createPriceLoader,describeFreshness} from './price-client.ts';
 import {APPLIANCES,LIVE_APPLIANCES,applianceSlots,applianceNote,isAppliance,makeReminder,readReminders,reminderState,collectDue,calendarEvent} from './reminders.js';
 import type {Appliance,Reminder} from './reminders.js';
 const $=<T extends HTMLElement>(id:string)=>document.getElementById(id) as T;
 const postcode=$<HTMLInputElement>('postcode'),zone=$<HTMLSelectElement>('zone'),form=$<HTMLFormElement>('form'),status=$('status'),cards=$('cards'),chart=$('chart'),btn=form.querySelector('button')!;
-const time=(x:string)=>new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Stockholm',weekday:'short',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(x));
 const number=(x:number)=>new Intl.NumberFormat('sv-SE',{maximumFractionDigits:2,minimumFractionDigits:2}).format(x);
 const text=(tag:string,str:string,cls?:string)=>{const e=document.createElement(tag);e.textContent=str;if(cls)e.className=cls;return e};
 function locationLabel(){let pc=normalizePostcode(postcode.value),found=zoneForPostcode(pc);
@@ -38,13 +38,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){renderRem
 window.setInterval(checkDue,15000);
 window.setInterval(()=>{if(!document.activeElement?.closest('#reminders'))renderReminders();},60000);
 appliance.addEventListener('change',()=>{if(isAppliance(appliance.value)){const setting=APPLIANCES[appliance.value];durationInput.value=String(setting.minutes);energyInput.value=String(setting.kwh);}});
-function renderAppliances(slots:Slot[],z:Zone,now:number,unavailable:boolean){const panel=$('appliance-recommendations');panel.replaceChildren();$('live-status').textContent=z+' · '+(unavailable?'Some dates not published yet · ':'')+'Updated '+time(new Date(now).toISOString())+' (Stockholm time)';for(const kind of LIVE_APPLIANCES){const p=APPLIANCES[kind],eligible=applianceSlots(kind,slots),w=bestWindows(eligible,p.minutes,now)[0],card=document.createElement('article');card.className='appliance-card';card.append(text('h3',p.label),text('p',`${p.minutes} min · ${p.kwh} kWh estimate`,'hint'));if(w){const earliest=nextWindow(eligible,p.minutes,now),cost=w.average*1.25*p.kwh,saving=earliest?Math.max(0,(earliest.average-w.average)*1.25*p.kwh):0;card.append(text('p',time(w.start)+' – '+time(w.end),'recommendation'),text('p',number(cost)+' SEK','price'),text('p',saving>0?'Est. spot cost · save '+number(saving)+' SEK vs earliest run':'Lowest available spot cost','hint'),reminderButton(kind,z,w,p.kwh,earliest));}else card.append(text('p','No complete future window published.','hint'));card.append(text('p',applianceNote(kind),'hint'));panel.append(card);}}
-type Day={date:string,status:string,slots:Slot[]}; 
-async function direct(z:Zone):Promise<Day[]>{
- const date=swedishDate(new Date());return await Promise.all([date,dayAfter(date)].map(async d=>{
- try{const r=await fetch('https://www.elprisetjustnu.se/api/v1/prices/'+d.slice(0,4)+'/'+d.slice(5)+'_'+z+'.json',{signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error('Feed unavailable');return {date:d,status:'available',slots:decodeSlots(await r.json(),d)};}catch{return {date:d,status:'unavailable',slots:[]};}
- }));
-}
+function renderAppliances(slots:Slot[],z:Zone,now:number,freshness:string){const panel=$('appliance-recommendations');panel.replaceChildren();$('live-status').textContent=z+' · '+freshness;for(const kind of LIVE_APPLIANCES){const p=APPLIANCES[kind],eligible=applianceSlots(kind,slots),w=bestWindows(eligible,p.minutes,now)[0],card=document.createElement('article');card.className='appliance-card';card.append(text('h3',p.label),text('p',`${p.minutes} min · ${p.kwh} kWh estimate`,'hint'));if(w){const earliest=nextWindow(eligible,p.minutes,now),cost=w.average*1.25*p.kwh,saving=earliest?Math.max(0,(earliest.average-w.average)*1.25*p.kwh):0;card.append(text('p',time(w.start)+' – '+time(w.end),'recommendation'),text('p',number(cost)+' SEK','price'),text('p',saving>0?'Est. spot cost · save '+number(saving)+' SEK vs earliest run':'Lowest available spot cost','hint'),reminderButton(kind,z,w,p.kwh,earliest));}else card.append(text('p','No complete future window published.','hint'));card.append(text('p',applianceNote(kind),'hint'));panel.append(card);}}
+const priceLoader=createPriceLoader();
 let requestId=0;
 async function run(){
  const request=++requestId;
@@ -52,10 +47,10 @@ async function run(){
  try{const chosen=zone.value;if(!isZone(chosen))throw Error('Select an electricity zone');
   const pc=normalizePostcode(postcode.value);if(pc&&!/^\d{5}$/.test(pc))throw Error('Enter a valid five-digit postcode or leave it blank.');
   const horizon=$<HTMLSelectElement>('horizon').value;const duration=Number(durationInput.value),energy=Number(energyInput.value),kind=isAppliance(appliance.value)?appliance.value:'custom';
-  let days:Day[];try{const r=await fetch('/api/prices?zone='+chosen);if(!r.ok)throw Error('Server unavailable');days=(await r.json()).days;}catch{days=await direct(chosen);}
+  const result=await priceLoader.load(chosen),days=result.days;
   if(request!==requestId)return;
   const eligible=(horizon==='today'?days.slice(0,1):horizon==='tomorrow'?days.slice(1):days);
-  const slots=eligible.flatMap(d=>d.slots);renderAppliances(slots,chosen,Date.now(),eligible.some(d=>d.status!=='available'));if(!slots.length)throw Error('Price data is not available for the selected day. Try a different day or return later.');
+  const slots=eligible.flatMap(d=>d.slots);const details=describeFreshness(eligible,result);$('freshness').textContent=details;renderAppliances(slots,chosen,Date.now(),details);if(!slots.length)throw Error('Price data is not available for the selected day. Try a different day or return later.');
   if(!Number.isFinite(energy)||energy<.1||energy>200)throw Error('Enter energy use between 0.1 and 200 kWh.');
   const now=Date.now();
   const taskSlots=applianceSlots(kind,slots);
@@ -70,7 +65,6 @@ async function run(){
   chart.append(text('p','Quarter-hour price trend · selected days','hint'));
   const all=slots.map(s=>s.price),lo=Math.min(...all),hi=Math.max(...all);const bars=document.createElement('canvas');bars.width=700;bars.height=150;bars.setAttribute('role','img');bars.setAttribute('aria-label','Spot price trend, lowest '+number(lo)+' and highest '+number(hi)+' SEK/kWh excluding VAT');bars.style.width='100%';
   const ctx=bars.getContext('2d');if(ctx){const bw=bars.width/all.length;all.forEach((v,i)=>{const h=18+125*(hi===lo?.5:(v-lo)/(hi-lo));ctx.fillStyle=v<=choices[0].average?'#0f775a':'#b0d1c0';ctx.fillRect(i*bw,150-h,Math.max(1,bw-1),h)});chart.append(bars);chart.append(text('p',time(slots[0].start)+' · '+time(slots.at(-1)!.end)+' | Range '+number(lo*1.25)+'–'+number(hi*1.25)+' SEK/kWh incl. VAT','hint'));}
-  $('freshness').textContent='Price dates: '+eligible.filter(d=>d.status==='available').map(d=>d.date).join(', ')+' · Retrieved '+new Date().toLocaleString('en-GB',{timeZone:'Europe/Stockholm'});
  }catch(e){if(request===requestId){status.textContent=e instanceof Error?e.message:'Unable to load prices. Try again.';if(!$('appliance-recommendations').children.length)$('live-status').textContent=status.textContent;}}finally{if(request===requestId)btn.disabled=false;}
 }
 form.addEventListener('submit',e=>{e.preventDefault();void run()});locationLabel();renderReminders();checkDue();void run();window.setInterval(()=>void run(),5*60*1000);zone.addEventListener('change',()=>void run());postcode.addEventListener('change',()=>void run());$('horizon').addEventListener('change',()=>void run());appliance.addEventListener('change',()=>void run());durationInput.addEventListener('change',()=>void run());energyInput.addEventListener('change',()=>void run());
