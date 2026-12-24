@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bestWindows,dayAfter,decodePriceResponse,decodeSlots,nextWindow,stockholmTime,swedishDate} from '../src/prices.ts';
+import {bestWindows,dayAfter,decodePriceResponse,decodeSlots,nextWindow,PriceDataError,stockholmTime,swedishDate} from '../src/prices.ts';
 import {applianceSlots,calendarEvent,collectDue,makeReminder,readReminders} from '../src/reminders.ts';
 
 const quarter=15*60*1000;
@@ -115,4 +115,16 @@ test('same-origin HTTP 200 schema independently validates normalized slots and d
   // One independently valid tomorrow survives a bad today.
   assert.deepEqual(decodePriceResponse(payload([null,b]),'SE3',autumn),[{date:autumn,status:'unavailable',slots:[]},b]);
   for(const invalid of [null,{},payload([a]),payload([a,b],'SE1'),payload([null,unavailable]),payload([b,a]),payload([{...a,slots:[]},null])])assert.throws(()=>decodePriceResponse(invalid,'SE3',autumn));
+});
+
+test('normalized decoder downgrades expected validation failures but propagates unexpected errors',()=>{
+  const slots=decodeSlots(rawDay(autumnStart,100),autumn);
+  const a={date:autumn,status:'available',slots};
+  const next=dayAfter(autumn);
+  const payload=(b:unknown)=>({zone:'SE3',days:[a,b]});
+  assert.deepEqual(decodePriceResponse(payload({date:next,status:'available',slots:null}),'SE3',autumn),[a,{date:next,status:'unavailable',slots:[]}]);
+  const unexpected=new TypeError('unexpected runtime fault');
+  const corrupt={date:next,status:'available',get slots(){throw unexpected;}};
+  assert.throws(()=>decodePriceResponse(payload(corrupt),'SE3',autumn),e=>e===unexpected);
+  assert.throws(()=>decodePriceResponse({zone:'SE1',days:[]},'SE3',autumn),PriceDataError);
 });
