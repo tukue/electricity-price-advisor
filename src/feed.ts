@@ -16,17 +16,17 @@ type Fetcher=(input:string,init?:RequestInit)=>Promise<Response>;
 type SourceOutcome='success'|FeedReason;
 type Metrics={
   attempts:number;successes:number;errors:Partial<Record<FeedReason,number>>;
-  sourceLatencyMs:{total:number;max:number};fetchAgeMs:{total:number;max:number;samples:number};publicationUnknown:number;cacheHits:number;cooldownHits:number;
+  sourceLatencyMs:{total:number;max:number};fetchAgeMs:{total:number;max:number;samples:number};cacheHits:number;cooldownHits:number;
   availability:{complete:number;partial:number;unavailable:number};
 };
-const emptyMetrics=():Metrics=>({attempts:0,successes:0,errors:{},sourceLatencyMs:{total:0,max:0},fetchAgeMs:{total:0,max:0,samples:0},publicationUnknown:0,cacheHits:0,cooldownHits:0,availability:{complete:0,partial:0,unavailable:0}});
+const emptyMetrics=():Metrics=>({attempts:0,successes:0,errors:{},sourceLatencyMs:{total:0,max:0},fetchAgeMs:{total:0,max:0,samples:0},cacheHits:0,cooldownHits:0,availability:{complete:0,partial:0,unavailable:0}});
 // A single bounded in-memory aggregate per runtime instance; no user, network, zone or date fields.
 export function createFeedMetrics(now:()=>number,sink:(summary:Metrics)=>void){
   let pending=emptyMetrics(),lastEmit:number|null=null;
   return {
     source(outcome:SourceOutcome,ms:number){const elapsed=Math.max(0,ms);pending.attempts++;pending.sourceLatencyMs.total+=elapsed;pending.sourceLatencyMs.max=Math.max(pending.sourceLatencyMs.max,elapsed);if(outcome==='success')pending.successes++;else pending.errors[outcome]=(pending.errors[outcome]??0)+1;},
     cache(){pending.cacheHits++;},cooldown(){pending.cooldownHits++;},
-    response(days:FeedDay[]){const available=days.filter(d=>d.status==='available');pending.availability[available.length===days.length?'complete':available.length?'partial':'unavailable']++;const t=now();for(const d of available){if(d.fetchedAt){const age=Math.max(0,t-Date.parse(d.fetchedAt));pending.fetchAgeMs.total+=age;pending.fetchAgeMs.max=Math.max(pending.fetchAgeMs.max,age);pending.fetchAgeMs.samples++;}if(d.publicationAt===null)pending.publicationUnknown++;}if(lastEmit===null||t-lastEmit>=60000){const snapshot=pending;pending=emptyMetrics();lastEmit=t;try{sink(snapshot);}catch{/* Diagnostics must not cause price failures. */}}},
+    response(days:FeedDay[]){const available=days.filter(d=>d.status==='available');pending.availability[available.length===days.length?'complete':available.length?'partial':'unavailable']++;const t=now();for(const d of available){if(d.fetchedAt){const age=Math.max(0,t-Date.parse(d.fetchedAt));pending.fetchAgeMs.total+=age;pending.fetchAgeMs.max=Math.max(pending.fetchAgeMs.max,age);pending.fetchAgeMs.samples++;}}if(lastEmit===null||t-lastEmit>=60000){const snapshot=pending;pending=emptyMetrics();lastEmit=t;try{sink(snapshot);}catch{/* Diagnostics must not cause price failures. */}}},
   };
 }
 type MetricsCollector=ReturnType<typeof createFeedMetrics>;

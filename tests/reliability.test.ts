@@ -43,7 +43,7 @@ test('aggregate diagnostics distinguish fetch age, source errors and partial ava
   const days=await Promise.all([feed.getDay('SE3',today),feed.getDay('SE3',tomorrow)]);
   m.response(days);assert.equal(summaries.length,1);
   const a=summaries[0] as Record<string,unknown>;assert.equal(a.attempts,2);assert.equal(a.successes,1);assert.deepEqual(a.errors,{'not-found':1});assert.deepEqual(a.availability,{complete:0,partial:1,unavailable:0});
-  assert.equal(JSON.stringify(a).includes('SE3'),false);assert.equal(JSON.stringify(a).includes(today),false);
+  assert.equal('publicationUnknown' in a,false);assert.equal(JSON.stringify(a).includes('SE3'),false);assert.equal(JSON.stringify(a).includes(today),false);
   t+=1000;let cached=await Promise.all([feed.getDay('SE3',today),feed.getDay('SE3',tomorrow)]);m.response(cached);assert.equal(summaries.length,1);
   t+=60000;cached=await Promise.all([feed.getDay('SE3',today),feed.getDay('SE3',tomorrow)]);m.response(cached);assert.equal(summaries.length,2);
   const rest=summaries[1] as Record<string,unknown>;assert.equal(rest.cacheHits,2);assert.equal(rest.cooldownHits,2);assert.equal((rest.fetchAgeMs as {samples:number}).samples,2);
@@ -53,7 +53,7 @@ test('browser respects partial and 503 responses, never retries upstream after 5
   const loader=createPriceLoader({now:()=>t,fetcher:async(input)=>{calls++;assert.equal(input,'/api/prices?zone=SE3');return all?response(false,503):response(true);}});
   const [a,b]=await Promise.all([loader.load('SE3'),loader.load('SE3')]);assert.equal(a,b);assert.equal(calls,1);assert.equal(a.days[0].status,'available');assert.equal(a.days[1].reason,'not-found');
   const label=describeFreshness(a.days,a);assert.match(label,/cached/);assert.match(label,/10 min old/);assert.match(label,/publication time not provided/);
-  t+=30000;all=true;const bad=await loader.load('SE3');assert.equal(bad.days.every(d=>d.status==='unavailable'),true);assert.equal(bad.mode,'server');assert.equal(calls,2);
+  t+=30000;all=true;const bad=await loader.load('SE3');assert.equal(bad.days.every(d=>d.status==='unavailable'),true);assert.equal(bad.mode,'server');assert.ok(bad.days.every(d=>d.reason==='not-found'));assert.equal(bad.responseAt,new Date(base+10*60000).toISOString());assert.equal(calls,2);
   t+=299999;await loader.load('SE3');assert.equal(calls,2);
 });
 test('browser limits missing-route or transport-error fallback to one request per day and reuses result',async()=>{
@@ -80,4 +80,20 @@ test('complete successful response describes both actual source fetch dates with
   const loader=createPriceLoader({now:()=>base,fetcher:async()=>response(true,200,true)});
   const result=await loader.load('SE3');assert.equal(result.days.every(d=>d.status==='available'),true);
   const label=describeFreshness(result.days,result);assert.match(label,/2026-12-24: fetched/);assert.match(label,/2026-12-25: fetched/);assert.match(label,/API response/);assert.match(label,/Upstream publication time not provided/);
+});
+
+test('non-JSON or malformed 503 remains a service outage, unlike malformed 200, without direct fallback',async()=>{
+  for(const [status,body,reason] of [[503,'<html>Service unavailable</html>','server-unavailable'],[503,'{"days":null}','server-unavailable'],[200,'<html>Unexpected body</html>','invalid-data']] as const){
+    let calls=0;
+    const loader=createPriceLoader({now:()=>base,fetcher:async(input)=>{
+      calls++;assert.equal(input,'/api/prices?zone=SE3');
+      return new Response(body,{status,headers:{'content-type':body.startsWith('<')?'text/html':'application/json'}});
+    }});
+    const result=await loader.load('SE3');
+    assert.equal(result.mode,'unavailable');assert.equal(result.responseAt,null);
+    assert.ok(result.days.every(d=>d.status==='unavailable'&&d.reason===reason&&d.slots.length===0));
+    const label=describeFreshness(result.days,result);
+    assert.match(label,status===503?/price service unavailable/:/price data invalid or unavailable/);
+    await loader.load('SE3');assert.equal(calls,1);
+  }
 });

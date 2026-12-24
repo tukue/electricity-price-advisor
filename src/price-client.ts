@@ -47,7 +47,11 @@ export function createPriceLoader(options:{fetcher?:Fetcher;now?:()=>number}={})
       const days=decodePriceResponse(payload,zone,today).map(day=>metadata(day,Array.isArray(obj?.days)?obj.days.find(v=>record(v)?.date===day.date):null,responseAt));
       // A server-side outage/503 is authoritative. Never re-query the same upstream from the browser.
       return {days,responseAt,receivedAt:received(),mode:'server'};
-    }catch(e){return unavailable(today,e instanceof PriceDataError||e instanceof SyntaxError?'invalid-data':'server-unavailable');}
+    }catch(e){
+      // A proxy/CDN may return a non-JSON 503. It is an outage regardless of body shape.
+      // Valid structured 503 responses above still preserve per-day failure reasons.
+      return unavailable(today,r.status===503?'server-unavailable':e instanceof PriceDataError||e instanceof SyntaxError?'invalid-data':'server-unavailable');
+    }
   }
   async function load(zone:Zone):Promise<PriceResult>{
     const today=swedishDate(new Date(now())),key=zone+'/'+today,entry=cached.get(zone);
